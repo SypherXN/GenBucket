@@ -7,3 +7,6 @@ target
 dependencies
 libs
 .flattened-pom.xml
+plans/
+build/
+opencode-usage.json

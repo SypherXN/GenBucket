@@ -1,16 +1,18 @@
 package com.reliableplugins.genbucket.hook.buildcheck;
 
 import com.reliableplugins.genbucket.GenBucket;
-import com.reliableplugins.genbucket.hook.BuildCheckHook;
-import org.bukkit.ChatColor;
+import com.reliableplugins.genbucket.policy.PlacementPolicy;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
 import java.lang.reflect.Method;
 import java.util.UUID;
 
-/** FactionsUUID 4.x adapter, isolated from the legacy Saber/Factions API. */
-public final class ModernFactionsUUIDCheck extends BuildCheckHook {
+/**
+ * FactionsUUID 4.x adapter, isolated from the legacy Saber/Factions API.
+ * Reports facts only; {@link PlacementPolicy} decides.
+ */
+public final class ModernFactionsUUIDCheck implements ClaimProtection {
     private final GenBucket plugin;
     private final Object factions;
     private final Object players;
@@ -55,24 +57,25 @@ public final class ModernFactionsUUIDCheck extends BuildCheckHook {
     }
 
     @Override
-    public boolean buildFailed(Player player, Location location) {
+    public PlacementPolicy.Inputs inspect(Player player, Location location) {
+        PlacementPolicy.Inputs inputs = PlacementPolicy.Inputs.known();
         try {
             Object faction = getAt.invoke(factions, location);
-            if (faction == null) return true;
-            boolean wilderness = (boolean) isWilderness.invoke(faction);
-            if (wilderness && !plugin.getConfig().getBoolean("settings.allow-wilderness-gen", false)) return true;
-
-            if (plugin.getConfig().getBoolean("settings.same-faction-only-gen", true)) {
-                Object ownFaction = playerFaction.invoke(getPlayer.invoke(players, player.getUniqueId()));
-                if (wilderness || ownFaction == null
-                        || !factionId.invoke(faction).equals(factionId.invoke(ownFaction))) {
-                    player.sendMessage(ChatColor.RED + "You can only place GenBuckets in your own faction's claims.");
-                    return true;
-                }
+            if (faction == null) {
+                inputs.claimKnown = false;
+                return inputs;
             }
 
-            if (plugin.getConfig().getStringList("settings.blocked-factions").contains(factionTag.invoke(faction))) return true;
-            return (boolean) denyBuild.invoke(null, player, location, buildAction, true);
+            inputs.wilderness = (boolean) isWilderness.invoke(faction);
+            inputs.blockedFaction = plugin.getConfig().getStringList("settings.blocked-factions")
+                    .contains(factionTag.invoke(faction));
+
+            Object ownFaction = playerFaction.invoke(getPlayer.invoke(players, player.getUniqueId()));
+            inputs.sameFaction = ownFaction != null
+                    && factionId.invoke(faction).equals(factionId.invoke(ownFaction));
+
+            inputs.roleAllowsBuild = !(boolean) denyBuild.invoke(null, player, location, buildAction, true);
+            return inputs;
         } catch (ReflectiveOperationException error) {
             throw new IllegalStateException("Unable to check FactionsUUID build permission", error);
         }

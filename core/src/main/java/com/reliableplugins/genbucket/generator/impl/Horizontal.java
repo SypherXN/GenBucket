@@ -5,13 +5,17 @@ import com.reliableplugins.genbucket.api.GenBucketGenerateEvent;
 import com.reliableplugins.genbucket.api.GenBucketPlaceEvent;
 import com.reliableplugins.genbucket.generator.Generator;
 import com.reliableplugins.genbucket.generator.data.GeneratorData;
+import com.reliableplugins.genbucket.hook.VaultHook;
 import com.reliableplugins.genbucket.hook.combat.CombatLogXHook;
+import com.reliableplugins.genbucket.policy.PlacementPolicy;
+import com.reliableplugins.genbucket.policy.Purchase;
+import com.reliableplugins.genbucket.util.BlockUtil;
 import com.reliableplugins.genbucket.util.Message;
-import org.bukkit.Bukkit;
-import org.bukkit.Chunk;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
 import org.bukkit.entity.Player;
 
 import java.util.HashSet;
@@ -19,106 +23,117 @@ import java.util.Set;
 
 public class Horizontal extends Generator {
 
-    private Set<String> validMaterials = new HashSet<>();
+    private final Set<String> validMaterials = new HashSet<>();
     private boolean bypassLavaWater = false;
 
     public Horizontal(GenBucket plugin) {
         super(plugin);
         validMaterials.add("AIR");
+        validMaterials.add("CAVE_AIR");
+        validMaterials.add("VOID_AIR");
     }
-    private Chunk currentChunk;
 
     @Override
-    public void onPlace(GeneratorData data, Player player, Location location) {
-
+    public boolean onPlace(GeneratorData data, Player player, Location location) {
         CombatLogXHook combatLogHook = getPlugin().getHookManager().getCombat();
         if (combatLogHook != null && combatLogHook.isInCombat(player)) {
             player.sendMessage(Message.PLAYER_CANT_GEN_IN_COMBAT.getMessage());
-            data.setIndex(getMaxBlocks());
-            return;
+            return false;
         }
 
-        if (getPlugin().getHookManager().getBuildChecks().buildFailed(player, location)) {
+        PlacementPolicy.Denial denial = getPlugin().getHookManager().getBuildChecks().check(player, location);
+        if (getPlugin().getHookManager().getBuildChecks().explain(player, denial)) {
+            return false;
+        }
+
+        VaultHook vault = getPlugin().getHookManager().getVault();
+
+        // Validate everything that can fail before any money moves.
+        Material material = getXMaterial();
+        Block firstBlock = location.getBlock();
+        if (material == null || !material.isBlock() || !BlockUtil.isReplaceable(firstBlock)) {
             player.sendMessage(Message.PLAYER_CANT_GEN_HERE.getMessage());
-            data.setIndex(getMaxBlocks());
-            return;
+            return false;
         }
 
-        if (!getPlugin().getHookManager().getVault().canAfford(player, getCost())) {
-            data.setIndex(getMaxBlocks());
-            return;
+        Purchase.Outcome outcome = vault == null ? Purchase.charge(null, getCost()) : vault.charge(player, getCost());
+        if (!outcome.charged()) {
+            return false;
         }
 
-        GenBucketPlaceEvent event = new GenBucketPlaceEvent(player, getXMaterial().parseMaterial(), getGeneratorType());
+        GenBucketPlaceEvent event = new GenBucketPlaceEvent(player, material, getGeneratorType());
         getPlugin().getServer().getPluginManager().callEvent(event);
 
-        if (event.isCancelled()) {
-            data.setIndex(getMaxBlocks());
-            return;
+        // Listeners can cancel, move the claim or disconnect the owner, so the
+        // verdict is recomputed before anything is written.
+        if (event.isCancelled() || !player.isOnline()
+                || getPlugin().getHookManager().getBuildChecks().buildFailed(player, location)
+                || !BlockUtil.set(firstBlock.getWorld(), firstBlock.getX(), firstBlock.getY(), firstBlock.getZ(), material)) {
+            refund(player, vault);
+            return false;
         }
-        Location loc = new Location(Bukkit.getWorld(data.getWorld()), data.getX(), data.getY(), data.getZ());
-
-        Chunk chunk = loc.getChunk();
-        currentChunk = chunk;
-
-        // Set first block without NMS for simplicity
-        location.getBlock().setType(getXMaterial().parseMaterial());
+        return true;
     }
 
     @Override
     public void onTick(GeneratorData data) {
-        // do checks here
         World world = getPlugin().getServer().getWorld(data.getWorld());
-        Block block = world.getBlockAt(data.getX() + data.getIndex() * data.getBlockFace().getModX(), data.getY(), data.getZ() + data.getIndex() * data.getBlockFace().getModZ());
-
-        Location loc = block.getLocation();
-        Chunk chunk = block.getChunk();
-
-
-        //chunk updater
-        if(!currentChunk.equals(chunk)){
-            //check if we can build in this chunk
-            currentChunk = chunk;
-        }
-
-
-        if (getPlugin().getHookManager().getBuildChecks().buildFailed(data.getPlayer(), block.getLocation())) {
+        if (world == null) {
             data.setIndex(getMaxBlocks());
             return;
         }
+
+        Player player = data.getPlayer();
+        if (player == null) {
+            // Owner offline: hold position rather than generate without checks.
+            return;
+        }
+
+        int x = data.getX() + data.getIndex() * data.getBlockFace().getModX();
+        int z = data.getZ() + data.getIndex() * data.getBlockFace().getModZ();
+        Block block = world.getBlockAt(x, data.getY(), z);
 
         if (!validMaterials.contains(block.getType().name())) {
             data.setIndex(getMaxBlocks());
             return;
         }
 
-        GenBucketGenerateEvent event = new GenBucketGenerateEvent(data.getPlayer(), getXMaterial().parseMaterial(), data.getIndex(), getGeneratorType());
-        getPlugin().getServer().getPluginManager().callEvent(event);
-
-        if (event.isCancelled()) {
+        // Claims can change mid-generation; re-check every block we touch.
+        if (getPlugin().getHookManager().getBuildChecks().buildFailed(player, block.getLocation())) {
             data.setIndex(getMaxBlocks());
             return;
         }
 
+        GenBucketGenerateEvent event = new GenBucketGenerateEvent(player, getXMaterial(), data.getIndex(),
+                getGeneratorType());
+        getPlugin().getServer().getPluginManager().callEvent(event);
+        if (event.isCancelled() || !player.isOnline()) {
+            data.setIndex(getMaxBlocks());
+            return;
+        }
 
-        if (getPlugin().getNMSHandler() != null) {
-            getPlugin().getNMSHandler().setBlock(block.getWorld(), block.getX(), block.getY(), block.getZ(), getXMaterial());
-//            getPlugin().getNMSHandler().setBlock(block.getWorld(), block.getX(), block.getY(), block.getZ(), getXMaterial().parseMaterial(),  getXMaterial().getData());
+        BlockUtil.set(world, block.getX(), block.getY(), block.getZ(), getXMaterial());
+    }
+
+    private void refund(Player player, VaultHook vault) {
+        if (vault == null || getCost() <= 0) return;
+        if (vault.refund(player, getCost())) {
+            player.sendMessage(Message.GEN_REPAID.getMessage());
         } else {
-            block.setType(getXMaterial().parseMaterial());
+            getPlugin().getLogger().severe(String.format(
+                    "Could not refund %d to %s for an abandoned GenBucket - refund manually.",
+                    getCost(), player.getName()));
+            player.sendMessage(Message.GEN_REFUND_FAILED.getMessage());
         }
     }
 
-
-    public void setBypassLavaWater(boolean bypass){
-        if(bypass){
-            validMaterials.add("WATER");
-            validMaterials.add("LAVA");
+    public void setBypassLavaWater(boolean bypass) {
+        if (bypass) {
+            validMaterials.add(Material.WATER.name());
+            validMaterials.add(Material.LAVA.name());
             validMaterials.add("STATIONARY_WATER");
             validMaterials.add("STATIONARY_LAVA");
             this.bypassLavaWater = true;
         }
-
     }
-
 }

@@ -35,84 +35,92 @@ public class PlayerListener implements Listener {
         this.replaceBucket = plugin.getConfig().getBoolean("settings.replace-bucket", false);
     }
 
-    @EventHandler(priority = EventPriority.LOWEST)
+    @EventHandler(priority = EventPriority.HIGH)
     public void onInteract(PlayerInteractEvent event) {
-
-        if (event.getItem() == null || !event.getItem().hasItemMeta()) return;
+        if (event.getItem() == null) return;
 
         Action action = event.getAction();
         Player player = event.getPlayer();
 
-        Generator generator = GenBucketManager.getGeneratorByItemName(event.getItem().getItemMeta().getDisplayName());
+        // Identity comes from the item's persistent data tag, not its name:
+        // names are player-editable and stacking plugins rewrite them.
+        Generator generator = GenBucketManager.getGeneratorByItem(event.getItem());
+        if (generator == null) return;
 
-        if (generator != null) {
-
-            if ((action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK) && useClickMenu) {
+        if ((action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK) && useClickMenu) {
+            if (player.hasPermission("genbucket.menu")) {
                 player.openInventory(plugin.getMainMenu().getInventory());
             }
+            return;
+        }
 
-            if (action == Action.RIGHT_CLICK_BLOCK && !event.isCancelled()) {
+        if (action != Action.RIGHT_CLICK_BLOCK) return;
+        if (event.getClickedBlock() == null) return;
+        if (event.isCancelled()) return;
 
-                if (GenBucketManager.isPaused) {
-                    event.setCancelled(true);
-                    player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&c&l[!] &7Genbuckets have been temporarily disabled at this time!"));
-                    return;
-                }
+        if (GenBucketManager.isPaused) {
+            event.setCancelled(true);
+            player.sendMessage(ChatColor.translateAlternateColorCodes('&', "&c&l[!] &7Genbuckets have been temporarily disabled at this time!"));
+            return;
+        }
 
-                BlockFace blockFace = event.getBlockFace();
-                Location location = event.getClickedBlock().getRelative(blockFace).getLocation();
+        BlockFace blockFace = event.getBlockFace();
+        Location location = event.getClickedBlock().getRelative(blockFace).getLocation();
 
-                GeneratorData generatorData = new GeneratorData(location.getWorld().getName(), blockFace, player, location.getBlockX(), location.getBlockY(), location.getBlockZ());
+        GeneratorData generatorData = new GeneratorData(location.getWorld().getName(), blockFace, player,
+                location.getBlockX(), location.getBlockY(), location.getBlockZ());
 
-                generator.addLocation(location.getChunk(), generatorData);
-                generator.onPlace(generatorData, player, location);
-                event.setCancelled(true);
+        // Register only after the placement is accepted, so a refused bucket
+        // never leaves a half-started generator behind.
+        if (!generator.onPlace(generatorData, player, location)) {
+            event.setCancelled(true);
+            return;
+        }
 
-                ItemStack itemInHand = CompatUtils.getItemInHand(player);
+        generator.addLocation(location.getChunk(), generatorData);
+        event.setCancelled(true);
 
-                if (replaceBucket && itemInHand != null) {
-                    if (itemInHand.getAmount() > 1) {
-                        itemInHand.setAmount(itemInHand.getAmount() - 1);
-                        CompatUtils.setItemInHand(player, itemInHand);
-                    } else {
-                        if (itemInHand.getType() == Material.WATER_BUCKET || itemInHand.getType() == Material.LAVA_BUCKET) {
-                            itemInHand = new ItemStack(Material.BUCKET);
-                            CompatUtils.setItemInHand(player, itemInHand);
-                        }
-                    }
-                }
+        if (replaceBucket) {
+            ItemStack itemInHand = CompatUtils.getItem(player, event.getHand());
+            if (itemInHand == null) return;
+
+            if (itemInHand.getAmount() > 1) {
+                itemInHand.setAmount(itemInHand.getAmount() - 1);
+                CompatUtils.setItem(player, event.getHand(), itemInHand);
+            } else if (itemInHand.getType() == Material.WATER_BUCKET || itemInHand.getType() == Material.LAVA_BUCKET) {
+                CompatUtils.setItem(player, event.getHand(), new ItemStack(Material.BUCKET));
             }
         }
     }
 
     @EventHandler
     public void onCommand(PlayerCommandPreprocessEvent e) {
-        if (e.getMessage().startsWith("/gb") || e.getMessage().startsWith("/genbucket") && !e.getPlayer().isOp() && plugin.getConfig().getBoolean("settings.use-replace-command")) {
+        if (!plugin.getConfig().getBoolean("settings.use-replace-command", true)) return;
+        if (e.getPlayer().isOp()) return;
+
+        String message = e.getMessage().toLowerCase();
+        if (message.startsWith("/gb") || message.startsWith("/genbucket")) {
             e.setCancelled(true);
-            e.getPlayer().openInventory(plugin.getMainMenu().getInventory());
+            if (e.getPlayer().hasPermission("genbucket.menu")) {
+                e.getPlayer().openInventory(plugin.getMainMenu().getInventory());
+            }
         }
     }
 
     @EventHandler
     public void onPlayerDropItem(PlayerDropItemEvent event) {
-
         ItemStack itemStack = event.getItemDrop().getItemStack();
-
-        if (itemStack == null || !itemStack.hasItemMeta()) return;
-
-        if (clearDrops && GenBucketManager.getGeneratorByItemName(itemStack.getItemMeta().getDisplayName()) != null) {
+        if (!clearDrops) return;
+        if (GenBucketManager.getGeneratorByItem(itemStack) != null) {
             event.getItemDrop().remove();
         }
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onBucketEmpty(PlayerBucketEmptyEvent event) {
-        ItemStack itemStack = CompatUtils.getItemInHand(event.getPlayer());
-        if (itemStack != null && itemStack.hasItemMeta()) {
-            if (GenBucketManager.getGeneratorByItemName(itemStack.getItemMeta().getDisplayName()) != null) {
-                event.setCancelled(true);
-            }
+        ItemStack itemStack = CompatUtils.getItem(event.getPlayer(), event.getHand());
+        if (itemStack != null && GenBucketManager.getGeneratorByItem(itemStack) != null) {
+            event.setCancelled(true);
         }
     }
-
 }

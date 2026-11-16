@@ -1,20 +1,30 @@
 package com.reliableplugins.genbucket.hook.buildcheck;
 
-
-
-import com.massivecraft.factions.*;
+import com.massivecraft.factions.Board;
+import com.massivecraft.factions.FLocation;
+import com.massivecraft.factions.FPlayer;
+import com.massivecraft.factions.FPlayers;
+import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.listeners.FactionsBlockListener;
 import com.reliableplugins.genbucket.GenBucket;
-import com.reliableplugins.genbucket.hook.BuildCheckHook;
-import org.bukkit.ChatColor;
+import com.reliableplugins.genbucket.policy.PlacementPolicy;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
-
-public class FactionUUIDCheck extends BuildCheckHook {
+/**
+ * SaberFactions adapter (plugin name "Factions", 4.2.5).
+ *
+ * The class keeps its historical name so existing configs/links still line up,
+ * but it now only reports facts; {@link PlacementPolicy} decides.
+ *
+ * SafeZone/WarZone and faction role rules are read explicitly *and* the whole
+ * thing is cross-checked against Saber's canonical
+ * {@code playerCanBuildDestroyBlock}, so a future change on either side still
+ * denies rather than allows.
+ */
+public class FactionUUIDCheck implements ClaimProtection {
 
     private final GenBucket plugin;
-
 
     public FactionUUIDCheck(GenBucket plugin) {
         this.plugin = plugin;
@@ -24,24 +34,28 @@ public class FactionUUIDCheck extends BuildCheckHook {
     }
 
     @Override
-    public boolean buildFailed(Player player, Location location) {
+    public PlacementPolicy.Inputs inspect(Player player, Location location) {
+        PlacementPolicy.Inputs inputs = PlacementPolicy.Inputs.known();
 
-        FLocation fLocation = new FLocation(location);
-        Faction faction = Board.getInstance().getFactionAt(fLocation);
-        if (faction == null) return true;
-        boolean allowWildernessPlacement = plugin.getConfig().getBoolean("settings.allow-wilderness-gen", false);
-        boolean sameClaimPlacementOnly = plugin.getConfig().getBoolean("settings.same-faction-only-gen", true);
-        if (!allowWildernessPlacement && faction.isWilderness()) return true;
-
-        if (sameClaimPlacementOnly && (faction.isWilderness()
-                || !faction.getId().equals(FPlayers.getInstance().getByPlayer(player).getFactionId()))) {
-            player.sendMessage(ChatColor.RED + "You can only place GenBuckets in your own faction's claims.");
-            return true;
+        Faction faction = Board.getInstance().getFactionAt(new FLocation(location));
+        if (faction == null) {
+            inputs.claimKnown = false;
+            return inputs;
         }
 
-        if (plugin.getConfig().getStringList("settings.blocked-factions").contains(faction.getTag())) return true;
+        inputs.wilderness = faction.isWilderness();
+        inputs.safeZone = faction.isSafeZone();
+        inputs.warZone = faction.isWarZone();
+        inputs.blockedFaction = plugin.getConfig().getStringList("settings.blocked-factions")
+                .contains(faction.getTag());
 
-        return !FactionsBlockListener.playerCanBuildDestroyBlock(player, location, "build", true);
+        FPlayer fPlayer = FPlayers.getInstance().getByPlayer(player);
+        String ownFactionId = fPlayer == null ? null : fPlayer.getFactionId();
+        inputs.sameFaction = ownFactionId != null && ownFactionId.equals(faction.getId());
+
+        // Canonical Saber check: honours roles, ownership, zones and bypasses.
+        inputs.roleAllowsBuild = FactionsBlockListener.playerCanBuildDestroyBlock(player, location, "build", true);
+
+        return inputs;
     }
-
 }

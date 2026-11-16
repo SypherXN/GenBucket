@@ -1,6 +1,5 @@
 package com.reliableplugins.genbucket.generator;
 
-import com.cryptomorin.xseries.XMaterial;
 import com.reliableplugins.genbucket.GenBucket;
 import com.reliableplugins.genbucket.generator.data.GeneratorData;
 import com.reliableplugins.genbucket.generator.data.GeneratorType;
@@ -8,6 +7,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
 import java.util.*;
@@ -18,8 +18,8 @@ public abstract class Generator {
 
     private boolean bypassLavaWater;
 
-    private XMaterial xMaterial;
-    private XMaterial itemType;
+    private Material xMaterial;
+    private Material itemType;
 
     private String key;
     private String name;
@@ -38,7 +38,13 @@ public abstract class Generator {
         this.plugin = plugin;
     }
 
-    public abstract void onPlace(GeneratorData data, Player player, Location location);
+    /**
+     * Attempts a placement.
+     *
+     * @return true when a generator was started and the cost was taken;
+     *         false when the placement was refused (nothing charged or consumed).
+     */
+    public abstract boolean onPlace(GeneratorData data, Player player, Location location);
 
     public abstract void onTick(GeneratorData generatorData);
 

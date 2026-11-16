@@ -22,12 +22,16 @@ public class CommandTest extends AbstractCommand {
 
         Location loc = player.getLocation();
 
-        if (getPlugin().worldWhitelist.contains(loc.getWorld().getName())){
+        if (!getPlugin().worldWhitelist.contains(loc.getWorld().getName())){
             player.sendMessage(Message.WORLD_NOT_WHITELISTED.getMessage());
             return;
         }
 
         Generator generator = getPlugin().getGeneratorMap().get("cobblevertical");
+        if (generator == null) {
+            player.sendMessage(ChatColor.RED + "No 'cobblevertical' GenBucket is configured.");
+            return;
+        }
 
         long start = System.currentTimeMillis();
 

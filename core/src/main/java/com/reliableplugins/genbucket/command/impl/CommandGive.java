@@ -5,7 +5,6 @@ import com.reliableplugins.genbucket.command.CommandBuilder;
 import com.reliableplugins.genbucket.generator.Generator;
 import com.reliableplugins.genbucket.util.Util;
 import org.bukkit.ChatColor;
-import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -15,36 +14,44 @@ public class CommandGive extends AbstractCommand {
 
     @Override
     public void execute(CommandSender sender, String[] args) {
-        Player player = (Player) sender;
 
         // [player] [type] [amount]
 
         if (args.length < 2) {
-            player.sendMessage(ChatColor.RED + "/genbucket give [player] [type] [amount]");
-        } else {
-
-            int amount = 1;
-            try {
-                if (args.length > 3) {
-                    amount = Integer.parseInt(args[2]);
-                }
-            } catch (NumberFormatException e) {}
-
-            Player target = plugin.getServer().getPlayer(args[0]);
-            if (target != null) {
-                Generator generator = plugin.getGeneratorMap().get(args[1].toLowerCase());
-                if (generator != null) {
-                    ItemStack itemStack = Util.setNameAndLore(generator.getItemType().parseItem(), generator.getName(), generator.getLore());
-                    player.getInventory().addItem(itemStack);
-                } else {
-                    player.sendMessage(String.format(ChatColor.RED + "Could not find GenBucket type '%s' ", args[1]));
-                }
-            } else {
-                player.sendMessage(String.format(ChatColor.RED + "Could not find the player '%s'", args[0]));
-            }
-
+            sender.sendMessage(ChatColor.RED + "/genbucket give [player] [type] [amount]");
+            return;
         }
 
-    }
+        int amount = 1;
+        if (args.length > 2) {
+            try {
+                amount = Math.max(1, Integer.parseInt(args[2]));
+            } catch (NumberFormatException ignored) {
+            }
+        }
 
+        Player target = plugin.getServer().getPlayer(args[0]);
+        if (target == null) {
+            sender.sendMessage(String.format(ChatColor.RED + "Could not find the player '%s'", args[0]));
+            return;
+        }
+
+        Generator generator = plugin.getGeneratorMap().get(args[1].toLowerCase());
+        if (generator == null) {
+            sender.sendMessage(String.format(ChatColor.RED + "Could not find GenBucket type '%s' ", args[1]));
+            return;
+        }
+
+        for (int i = 0; i < amount; i++) {
+            ItemStack itemStack = Util.setNameAndLore(new ItemStack(generator.getItemType()),
+                    generator.getName(), generator.getLore());
+            Util.tagBucket(itemStack, generator.getKey());
+            if (generator.isGlow()) {
+                Util.addGlow(itemStack);
+            }
+            target.getInventory().addItem(itemStack);
+        }
+
+        sender.sendMessage(String.format(ChatColor.GREEN + "Gave %d x %s to %s", amount, generator.getName(), target.getName()));
+    }
 }

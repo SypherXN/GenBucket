@@ -2,6 +2,7 @@ package com.reliableplugins.genbucket.util;
 
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
 
@@ -42,7 +43,6 @@ public class CompatUtils {
 
     public static ItemStack getItemInHand(Player player) {
         if (!legacy) {
-            // Modern servers: direct call
             return player.getInventory().getItemInMainHand();
         } else {
             try {
@@ -52,6 +52,20 @@ public class CompatUtils {
                 return null;
             }
         }
+    }
+
+    /** Same as {@link #getItemInHand} but for the hand that fired an event. */
+    public static ItemStack getItem(Player player, EquipmentSlot slot) {
+        if (slot == null || slot == EquipmentSlot.HAND) return getItemInHand(player);
+        return player.getInventory().getItem(slot);
+    }
+
+    public static void setItem(Player player, EquipmentSlot slot, ItemStack item) {
+        if (slot == null || slot == EquipmentSlot.HAND) {
+            setItemInHand(player, item);
+            return;
+        }
+        player.getInventory().setItem(slot, item);
     }
 
     public static void setItemInHand(Player player, ItemStack item) {

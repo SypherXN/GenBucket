@@ -12,18 +12,7 @@
     <artifactId>plugin</artifactId>
     <packaging>jar</packaging>
 
-    <repositories>
-        <repository>
-            <id>jitpack.io</id>
-            <url>https://jitpack.io</url>
-        </repository>
-    </repositories>
-
     <dependencies>
-        <dependency>
-            <groupId>com.github.cryptomorin</groupId>
-            <artifactId>XSeries</artifactId>
-        </dependency>
         <dependency>
             <groupId>com.reliableplugins</groupId>
             <artifactId>api</artifactId>
@@ -32,16 +21,6 @@
         <dependency>
             <groupId>com.reliableplugins</groupId>
             <artifactId>core</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.reliableplugins</groupId>
-            <artifactId>nms-v1_8_R3</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.reliableplugins</groupId>
-            <artifactId>nms-v1_21_R5</artifactId>
             <version>${project.version}</version>
         </dependency>
     </dependencies>
@@ -61,18 +40,11 @@
                         </goals>
                         <configuration>
                             <createDependencyReducedPom>false</createDependencyReducedPom>
-                            <relocations>
-                                <relocation>
-                                    <pattern>com.cryptomorin.xseries</pattern>
-                                    <shadedPattern>com.reliableplugins.genbucket.xseries</shadedPattern>
-                                </relocation>
-                            </relocations>
                         </configuration>
                     </execution>
                 </executions>
             </plugin>
         </plugins>
     </build>
-
 
 </project>

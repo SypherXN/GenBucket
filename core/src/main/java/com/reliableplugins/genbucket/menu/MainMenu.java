@@ -1,6 +1,5 @@
 package com.reliableplugins.genbucket.menu;
 
-import com.cryptomorin.xseries.XMaterial;
 import com.reliableplugins.genbucket.GenBucket;
 import com.reliableplugins.genbucket.generator.Generator;
 import com.reliableplugins.genbucket.manager.GenBucketManager;
@@ -25,7 +24,7 @@ public class MainMenu extends MenuBuilder {
     public MainMenu(GenBucket plugin) {
         super(plugin.getConfig().getString("menu-design.title"), plugin.getConfig().getInt("menu-design.rows"));
         this.plugin = plugin;
-        this.background = Util.setName(XMaterial.valueOf(plugin.getConfig().getString("menu-design.background").toUpperCase()).parseItem(), " ");
+        this.background = Util.setName(new ItemStack(Util.material(plugin.getConfig().getString("menu-design.background"))), " ");
     }
 
     @Override
@@ -35,9 +34,10 @@ public class MainMenu extends MenuBuilder {
             itemSlots.put(generator.getSlot(), generator);
 
             ItemStack generatorItem = Util.setNameAndLore(
-                    generator.getItemType().parseItem(),
+                    new ItemStack(generator.getItemType()),
                     generator.getName(), generator.getLore()
             );
+            Util.tagBucket(generatorItem, generator.getKey());
 
             if (generator.isGlow() && generatorItem != null) {
                 Util.addGlow(generatorItem);
@@ -65,12 +65,18 @@ public class MainMenu extends MenuBuilder {
             Player player = (Player) event.getWhoClicked();
             Generator generator = itemSlots.get(event.getSlot());
 
+            // Always hand out a fresh tagged copy: the menu item must not be
+            // moved into the inventory by reference.
+            ItemStack itemStack = Util.setNameAndLore(
+                    new ItemStack(generator.getItemType()), generator.getName(), generator.getLore());
+            Util.tagBucket(itemStack, generator.getKey());
+            if (generator.isGlow()) {
+                Util.addGlow(itemStack);
+            }
+
             ItemStack itemInHand = CompatUtils.getItemInHand(player);
-
-            ItemStack itemStack = Util.setNameAndLore(generator.getItemType().parseItem(), generator.getName(), generator.getLore());
-
-            if (itemInHand != null && itemInHand.hasItemMeta() && GenBucketManager.getGeneratorByItemName(itemInHand.getItemMeta().getDisplayName()) != null) {
-                CompatUtils.setItemInHand(player, item);
+            if (GenBucketManager.getGeneratorByItem(itemInHand) != null) {
+                CompatUtils.setItemInHand(player, itemStack);
             } else {
                 player.getInventory().addItem(itemStack);
             }

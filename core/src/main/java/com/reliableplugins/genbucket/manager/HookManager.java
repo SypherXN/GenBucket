@@ -23,10 +23,27 @@ public class HookManager {
     }
 
     private void hookPlugin(PluginHook pluginHook) {
-        for (String name : pluginHook.getPlugins()) {
-            if (plugin.getServer().getPluginManager().getPlugin(name) == null) continue;
-            plugin.getLogger().log(Level.INFO, String.format("Successfully hooked into %s", name));
-            pluginMap.put(pluginHook.getName().toLowerCase(), (PluginHook<?>) pluginHook.setup(plugin));
+        String[] pluginNames = pluginHook.getPlugins();
+        // Hooks that declare no plugin name are service based (economy) and
+        // decide for themselves whether a provider exists.
+        if (pluginNames.length > 0) {
+            boolean present = false;
+            for (String name : pluginNames) {
+                if (plugin.getServer().getPluginManager().getPlugin(name) != null) {
+                    present = true;
+                    break;
+                }
+            }
+            if (!present) return;
+        }
+
+        try {
+            PluginHook hooked = (PluginHook) pluginHook.setup(plugin);
+            if (hooked == null) return;
+            pluginMap.put(pluginHook.getName().toLowerCase(), hooked);
+            plugin.getLogger().log(Level.INFO, String.format("Successfully hooked into %s", pluginHook.getName()));
+        } catch (LinkageError | RuntimeException error) {
+            plugin.getLogger().log(Level.WARNING, String.format("Could not hook into %s", pluginHook.getName()), error);
         }
     }
 
@@ -38,6 +55,7 @@ public class HookManager {
         return (VaultHook) pluginMap.get("vault");
     }
 
-    public CombatLogXHook getCombat() { return (CombatLogXHook) pluginMap.get("combat"); }
-
+    public CombatLogXHook getCombat() {
+        return (CombatLogXHook) pluginMap.get("combat");
+    }
 }

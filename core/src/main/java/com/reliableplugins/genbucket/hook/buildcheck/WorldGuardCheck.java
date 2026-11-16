@@ -1,47 +1,52 @@
 package com.reliableplugins.genbucket.hook.buildcheck;
 
 import com.reliableplugins.genbucket.GenBucket;
-import com.reliableplugins.genbucket.hook.BuildCheckHook;
-import com.sk89q.worldedit.bukkit.BukkitAdapter;
-import com.sk89q.worldguard.LocalPlayer;
-import com.sk89q.worldguard.bukkit.WorldGuardPlugin;
-import com.sk89q.worldguard.protection.flags.Flags;
-import com.sk89q.worldguard.protection.regions.RegionQuery;
+import com.reliableplugins.genbucket.policy.PlacementPolicy;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
-public class WorldGuardCheck extends BuildCheckHook {
+/**
+ * WorldGuard adapter, resolved reflectively so the build carries no WorldGuard
+ * or WorldEdit dependency. Only instantiated when WorldGuard is installed.
+ *
+ * Uses WorldGuardPlugin#canBuild(Player, Location), which honours region
+ * membership, the BUILD flag and player bypass. If that method is unavailable
+ * the region cannot be evaluated, so the check reports "unknown" and the
+ * placement is refused (fail closed) rather than allowed.
+ */
+public class WorldGuardCheck implements ClaimProtection {
 
-    private WorldGuardPlugin worldGuardPlugin;
-    private Method method;
+    private final Object worldGuardPlugin;
+    private final Method canBuild;
 
     public WorldGuardCheck(GenBucket plugin) {
-        this.worldGuardPlugin = (WorldGuardPlugin) plugin.getServer().getPluginManager().getPlugin("WorldGuard");
+        Plugin worldGuard = plugin.getServer().getPluginManager().getPlugin("WorldGuard");
+        if (worldGuard == null) {
+            throw new IllegalStateException("WorldGuard plugin is not available");
+        }
+        this.worldGuardPlugin = worldGuard;
         try {
-            this.method = WorldGuardPlugin.class.getMethod("canBuild", Player.class, Location.class);
-        } catch (NoSuchMethodException e) {
-            this.method = null;
+            this.canBuild = worldGuard.getClass().getMethod("canBuild", Player.class, Location.class);
+        } catch (NoSuchMethodException error) {
+            throw new IllegalStateException("WorldGuard API not supported: canBuild(Player, Location) is missing", error);
         }
     }
 
     @Override
-    public boolean buildFailed(Player player, Location location) {
-        if (method != null) {
-            try {
-                return !((boolean) this.method.invoke(WorldGuardPlugin.inst(), player, location));
-            } catch (Exception e) {
-            }
-        } else {
-            RegionQuery query = com.sk89q.worldguard.WorldGuard.getInstance().getPlatform().getRegionContainer().createQuery();
-            com.sk89q.worldedit.util.Location loc = BukkitAdapter.adapt(location);
-            LocalPlayer localPlayer = worldGuardPlugin.wrapPlayer(player);
-            return !com.sk89q.worldguard.WorldGuard.getInstance().getPlatform().getSessionManager().hasBypass(localPlayer, BukkitAdapter.adapt(location.getWorld())) && !query.testState(loc, localPlayer, Flags.BUILD);
+    public PlacementPolicy.Inputs inspect(Player player, Location location) {
+        PlacementPolicy.Inputs inputs = PlacementPolicy.Inputs.known();
+        // A region check has no opinion on factions/wilderness.
+        inputs.classifiesClaim = false;
+        try {
+            inputs.roleAllowsBuild = (boolean) canBuild.invoke(worldGuardPlugin, player, location);
+            return inputs;
+        } catch (InvocationTargetException | IllegalAccessException | RuntimeException error) {
+            inputs.claimKnown = false;
+            return inputs;
         }
-
-        return true;
     }
-
-
 }

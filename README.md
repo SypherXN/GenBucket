@@ -10,7 +10,12 @@ This project is built using a multi-module Maven structure:
 
 - **api/** – Public-facing API used by external plugins to integrate with GenBucket.
 - **core/** – Core internal logic including gen mechanics, validation, and combat checks.
-- **plugin/** – Final Spigot plugin module that packages the API and core logic for deployment.
+- **plugin/** – Final plugin module that packages the API and core logic for deployment.
+- **tools/** – `build.ps1` (builds against the installed server jar) and `SelfCheck.java` (dependency-free checks for the claim and charging rules).
+
+> NMS modules for 1.8.8 / 1.21.4 / 1.21.6 are archived under `nms-*` and are
+> no longer part of the Maven reactor. Block writes use the Bukkit API, so no
+> version specific adapter is required.
 
 ---
 
@@ -22,17 +27,21 @@ All plugin settings are located in `plugins/GenBucket/config.yml`.
 
 | Setting | Description                                               |
 |--------|-----------------------------------------------------------|
-| `optimize-block-place` | Enables optimized block placing. Disable if errors occur. |
 | `disable-in-combat` | Prevents gen placement during combat.                     |
 | `replace-bucket` | Replaces and consumes bucket in inventory after each use. |
 | `click-menu` | Enables GUI-based bucket selection (`/gb`).               |
 | `default-faction-name` | Name used for unclaimed land (usually “wilderness”).      |
 | `allow-wilderness-gen` | If false, disables gen usage in unclaimed areas.          |
+| `same-faction-only-gen` | If true, gen is limited to the player's own claims.       |
 | `max-buckets` | Max simultaneous iterations before gen pauses.            |
 | `clear-drops` | Automatically deletes dropped GenBucket items.            |
 | `tick-speed` | Tick delay (5 ticks = 0.25s) between generation steps.    |
 | `vertical-switch` | Y-level to determine whether vertical gens go up or down. |
 | `use-replace-command` | Allows non-OPs to use `/gb` menu.                         |
+
+Placement and every generated block are re-checked against SaberFactions:
+SafeZone and WarZone are always refused, faction roles are honoured, and if
+the Factions API cannot be reached the change is refused rather than allowed.
 
 ### ⛔ Faction Restrictions
 
@@ -112,40 +121,41 @@ messages:
   error-not-player: "&cOnly players may execute this command"
   gen-wilderness: "&c You cannot use a GenBucket in Wilderness!"
   player-cant-gen-here: "&c You cannot use a GenBucket here!"
+  player-cant-gen-in-combat: "&c You cannot use a GenBucket while in combat!"
+  gen-refunded: "&aYour GenBucket could not be placed and has been refunded."
 ```
 
 ---
 
 ## 🧪 Development
 
-To compile the plugin:
-
-```bash
-mvn clean install
+```powershell
+pwsh -File tools/self-check.ps1   # pure claim + economy rules, no server needed
+pwsh -File tools/build.ps1        # installs local platform jars, then packages
 ```
 
-Use JDK 21 or newer and Maven 3.5+ (tested with Maven 3.9).
-The Spigot server artifacts and remapping files for 1.8.8, 1.21.4, and 1.21.6
-must be installed locally using Spigot BuildTools.
+Requires JDK 25 and Maven 3.9. `tools/build.ps1` installs the Sakura API jar,
+its Kyori Adventure set (from `libraries`), SaberFactions and VaultUnlocked
+(from `plugins`) into the local Maven repository, so no Spigot BuildTools
+artifacts or JitPack snapshots are needed. Override the server location with
+`-ServerDir`.
 
 Set the plugin version once in the root `pom.xml` under `<revision>`.
-All modules and the packaged `plugin.yml` use that version. Override it for a
-single build with `mvn "-Drevision=1.9-SNAPSHOT" clean install`.
-
-Set XSeries once under `<xseries.version>` in the root `pom.xml`.
-Its Maven version is `13.7.1`, without the Git tag prefix `v`.
+Override it for a single build with `mvn "-Drevision=1.9-SNAPSHOT" clean package`.
 
 Deployable JAR will be in `plugin/target/GenBucket-<revision>.jar`.
+See `MODIFICATIONS.md` for what this fork changes relative to upstream.
 
 ---
 
 ## 🔗 Dependencies
 
-- Spigot 1.21.4
-- Vault (Economy support)
-- Factions (Saber-Factions)
+- Minecraft 26.2 server (Sakura), Java 25
+- SaberFactions 4.2.5 (required for claim checks)
+- EssentialsX economy exposed through VaultUnlocked 2.20.3 (`Economy` service)
 - WorldGuard (Optional)
 - CombatLogX (Optional, for anti-combat placement)
+- WildStacker (Optional; see the bucket stacking note in `config.yml`)
 
 ---
 

@@ -2,15 +2,38 @@ name: GenBuckets
 main: com.reliableplugins.genbucket.GenBucket
 version: ${project.version}
 authors: [Rages, Driftay]
-api-version: 1.13
+api-version: '1.13'
 softdepend:
   - Factions
   - FactionsUUID
   - WorldGuard
   - MassiveCore
   - CombatLogX
+  - Vault
+  - VaultUnlocked
+  - Essentials
+  - EssentialsX
 commands:
   genbucket:
     description: "The most optimized GenBucket plugin."
     usage: "/genbucket help"
     aliases: [gen, gb]
+permissions:
+  genbucket.menu:
+    description: Open the GenBucket menu by left-clicking a bucket, and via /gb.
+    default: op
+  genbucket.give:
+    description: Give GenBucket items to players.
+    default: op
+  genbucket.reload:
+    description: Reload the GenBucket configuration.
+    default: op
+  genbucket.pause:
+    description: Pause or resume all generation.
+    default: op
+  genbucket.test:
+    description: Run the GenBucket stress test command.
+    default: op
+  genbucket.combat.bypass:
+    description: Allow GenBucket placement while in combat.
+    default: false

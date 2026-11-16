@@ -1,7 +1,4 @@
 settings:
-  version: "v1_8_R3"
-  # Set this to 'false' if you are receiving errors while using GenBuckets!
-  optimize-block-place: false
   disable-in-combat: true
   replace-bucket: false
   click-menu: true
@@ -34,6 +31,11 @@ settings:
   blocked-factions:
     - "Warzone"
 
+  # WildStacker stacks water/lava buckets. Point its bucket name blacklist at
+  # the bucket-name values below if you do not want GenBuckets stacked; the
+  # plugin identifies its own items by persistent data tag, so stacking cannot
+  # turn one bucket type into another.
+
   test-command:
     # Only these worlds can run the /gen test Command
     whitelisted-worlds:
@@ -51,6 +53,9 @@ messages:
   error-not-player: "&cOnly players may execute this command"
   gen-wilderness: "&c You cannot use a GenBucket in Wilderness!"
   player-cant-gen-here: "&c You cannot use a GenBucket here!"
+  player-cant-gen-in-combat: "&c You cannot use a GenBucket while in combat!"
+  gen-refunded: "&aYour GenBucket could not be placed and has been refunded."
+  gen-refund-failed: "&cYour GenBucket could not be placed and the refund failed - contact an administrator."
 
 genbuckets:
   CobbleVertical:
