@@ -22,6 +22,12 @@ permissions:
   genbucket.menu:
     description: Open the GenBucket menu by left-clicking a bucket, and via /gb.
     default: op
+  genbucket.use:
+    description: Open the GenBucket menu with /genbucket gui.
+    default: op
+  genbucket.help:
+    description: Show the GenBucket help command.
+    default: op
   genbucket.give:
     description: Give GenBucket items to players.
     default: op

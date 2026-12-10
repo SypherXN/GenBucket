@@ -2,6 +2,7 @@ package com.reliableplugins.genbucket.command.impl;
 
 import com.reliableplugins.genbucket.command.AbstractCommand;
 import com.reliableplugins.genbucket.command.CommandBuilder;
+import com.reliableplugins.genbucket.manager.GenBucketManager;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 
@@ -15,6 +16,9 @@ public class CommandReload extends AbstractCommand {
     @Override
     public void execute(CommandSender sender, String[] args) {
         getPlugin().reloadConfig();
-        sender.sendMessage(ChatColor.translateAlternateColorCodes('&', "&a&l[GENBUCKET] &7Configuration Reloaded!"));
+        getPlugin().cacheConfigValues();
+        GenBucketManager.loadMessages(getPlugin().getConfig());
+        sender.sendMessage(ChatColor.translateAlternateColorCodes('&',
+                "&a&l[GENBUCKET] &7Configuration reloaded. &eBucket definitions, the menu and tick-speed need a server restart."));
     }
 }

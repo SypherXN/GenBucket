@@ -15,8 +15,8 @@ public abstract class MenuBuilder<T> implements InventoryHolder {
     private String title;
 
     public MenuBuilder(String title, int rows) {
-        this.title = title;
-        this.inventory = Bukkit.createInventory(this, 9 * rows, getTitle());
+        this.title = title == null || title.trim().isEmpty() ? "GenBuckets" : title;
+        this.inventory = Bukkit.createInventory(this, 9 * Math.max(1, Math.min(6, rows)), getTitle());
     }
 
     public String getTitle() {

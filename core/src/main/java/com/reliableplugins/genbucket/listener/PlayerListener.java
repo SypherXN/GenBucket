@@ -24,15 +24,8 @@ public class PlayerListener implements Listener {
 
     private GenBucket plugin;
 
-    private boolean clearDrops;
-    private boolean useClickMenu;
-    private boolean replaceBucket;
-
     public PlayerListener(GenBucket plugin) {
         this.plugin = plugin;
-        this.clearDrops = plugin.getConfig().getBoolean("settings.clear-drops", true);
-        this.useClickMenu = plugin.getConfig().getBoolean("settings.click-menu", true);
-        this.replaceBucket = plugin.getConfig().getBoolean("settings.replace-bucket", false);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -47,7 +40,8 @@ public class PlayerListener implements Listener {
         Generator generator = GenBucketManager.getGeneratorByItem(event.getItem());
         if (generator == null) return;
 
-        if ((action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK) && useClickMenu) {
+        if ((action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK)
+                && plugin.getConfig().getBoolean("settings.click-menu", true)) {
             if (player.hasPermission("genbucket.menu")) {
                 player.openInventory(plugin.getMainMenu().getInventory());
             }
@@ -66,6 +60,7 @@ public class PlayerListener implements Listener {
 
         BlockFace blockFace = event.getBlockFace();
         Location location = event.getClickedBlock().getRelative(blockFace).getLocation();
+        Material initiatingType = event.getItem().getType();
 
         GeneratorData generatorData = new GeneratorData(location.getWorld().getName(), blockFace, player,
                 location.getBlockX(), location.getBlockY(), location.getBlockZ());
@@ -77,18 +72,21 @@ public class PlayerListener implements Listener {
             return;
         }
 
-        generator.addLocation(location.getChunk(), generatorData);
+        generator.addLocation(location.getWorld(), generatorData.getX() >> 4, generatorData.getZ() >> 4, generatorData);
         event.setCancelled(true);
 
-        if (replaceBucket) {
+        if (plugin.getConfig().getBoolean("settings.replace-bucket", false)) {
             ItemStack itemInHand = CompatUtils.getItem(player, event.getHand());
-            if (itemInHand == null) return;
+            if (itemInHand == null || itemInHand.getType() != initiatingType
+                    || GenBucketManager.getGeneratorByItem(itemInHand) != generator) return;
 
             if (itemInHand.getAmount() > 1) {
                 itemInHand.setAmount(itemInHand.getAmount() - 1);
                 CompatUtils.setItem(player, event.getHand(), itemInHand);
             } else if (itemInHand.getType() == Material.WATER_BUCKET || itemInHand.getType() == Material.LAVA_BUCKET) {
                 CompatUtils.setItem(player, event.getHand(), new ItemStack(Material.BUCKET));
+            } else {
+                CompatUtils.setItem(player, event.getHand(), null);
             }
         }
     }
@@ -98,19 +96,19 @@ public class PlayerListener implements Listener {
         if (!plugin.getConfig().getBoolean("settings.use-replace-command", true)) return;
         if (e.getPlayer().isOp()) return;
 
-        String message = e.getMessage().toLowerCase();
-        if (message.startsWith("/gb") || message.startsWith("/genbucket")) {
-            e.setCancelled(true);
-            if (e.getPlayer().hasPermission("genbucket.menu")) {
-                e.getPlayer().openInventory(plugin.getMainMenu().getInventory());
-            }
+        String command = e.getMessage().strip();
+        if (!command.equalsIgnoreCase("/gb") && !command.equalsIgnoreCase("/genbucket")) return;
+
+        e.setCancelled(true);
+        if (e.getPlayer().hasPermission("genbucket.menu")) {
+            e.getPlayer().openInventory(plugin.getMainMenu().getInventory());
         }
     }
 
     @EventHandler
     public void onPlayerDropItem(PlayerDropItemEvent event) {
         ItemStack itemStack = event.getItemDrop().getItemStack();
-        if (!clearDrops) return;
+        if (!plugin.getConfig().getBoolean("settings.clear-drops", true)) return;
         if (GenBucketManager.getGeneratorByItem(itemStack) != null) {
             event.getItemDrop().remove();
         }

@@ -1,14 +1,12 @@
 package com.reliableplugins.genbucket.generator.impl;
 
 import com.reliableplugins.genbucket.GenBucket;
-import com.reliableplugins.genbucket.api.GenBucketGenerateEvent;
 import com.reliableplugins.genbucket.api.GenBucketPlaceEvent;
 import com.reliableplugins.genbucket.generator.Generator;
 import com.reliableplugins.genbucket.generator.data.GeneratorData;
 import com.reliableplugins.genbucket.hook.VaultHook;
 import com.reliableplugins.genbucket.hook.combat.CombatLogXHook;
 import com.reliableplugins.genbucket.policy.PlacementPolicy;
-import com.reliableplugins.genbucket.policy.Purchase;
 import com.reliableplugins.genbucket.util.BlockUtil;
 import com.reliableplugins.genbucket.util.Message;
 import org.bukkit.Location;
@@ -35,6 +33,12 @@ public class Horizontal extends Generator {
 
     @Override
     public boolean onPlace(GeneratorData data, Player player, Location location) {
+        BlockFace face = data.getBlockFace();
+        if (face == BlockFace.UP || face == BlockFace.DOWN) {
+            player.sendMessage(Message.PLAYER_CANT_GEN_HERE.getMessage());
+            return false;
+        }
+
         CombatLogXHook combatLogHook = getPlugin().getHookManager().getCombat();
         if (combatLogHook != null && combatLogHook.isInCombat(player)) {
             player.sendMessage(Message.PLAYER_CANT_GEN_IN_COMBAT.getMessage());
@@ -56,8 +60,7 @@ public class Horizontal extends Generator {
             return false;
         }
 
-        Purchase.Outcome outcome = vault == null ? Purchase.charge(null, getCost()) : vault.charge(player, getCost());
-        if (!outcome.charged()) {
+        if (!chargePlacement(player, vault)) {
             return false;
         }
 
@@ -78,10 +81,7 @@ public class Horizontal extends Generator {
     @Override
     public void onTick(GeneratorData data) {
         World world = getPlugin().getServer().getWorld(data.getWorld());
-        if (world == null) {
-            data.setIndex(getMaxBlocks());
-            return;
-        }
+        if (world == null) return;
 
         Player player = data.getPlayer();
         if (player == null) {
@@ -89,8 +89,10 @@ public class Horizontal extends Generator {
             return;
         }
 
-        int x = data.getX() + data.getIndex() * data.getBlockFace().getModX();
-        int z = data.getZ() + data.getIndex() * data.getBlockFace().getModZ();
+        int nextIndex = data.getIndex() + 1;
+        int x = data.getX() + nextIndex * data.getBlockFace().getModX();
+        int z = data.getZ() + nextIndex * data.getBlockFace().getModZ();
+        if (!world.isChunkLoaded(x >> 4, z >> 4)) return;
         Block block = world.getBlockAt(x, data.getY(), z);
 
         if (!validMaterials.contains(block.getType().name())) {
@@ -98,33 +100,7 @@ public class Horizontal extends Generator {
             return;
         }
 
-        // Claims can change mid-generation; re-check every block we touch.
-        if (getPlugin().getHookManager().getBuildChecks().buildFailed(player, block.getLocation())) {
-            data.setIndex(getMaxBlocks());
-            return;
-        }
-
-        GenBucketGenerateEvent event = new GenBucketGenerateEvent(player, getXMaterial(), data.getIndex(),
-                getGeneratorType());
-        getPlugin().getServer().getPluginManager().callEvent(event);
-        if (event.isCancelled() || !player.isOnline()) {
-            data.setIndex(getMaxBlocks());
-            return;
-        }
-
-        BlockUtil.set(world, block.getX(), block.getY(), block.getZ(), getXMaterial());
-    }
-
-    private void refund(Player player, VaultHook vault) {
-        if (vault == null || getCost() <= 0) return;
-        if (vault.refund(player, getCost())) {
-            player.sendMessage(Message.GEN_REPAID.getMessage());
-        } else {
-            getPlugin().getLogger().severe(String.format(
-                    "Could not refund %d to %s for an abandoned GenBucket - refund manually.",
-                    getCost(), player.getName()));
-            player.sendMessage(Message.GEN_REFUND_FAILED.getMessage());
-        }
+        generateBlock(data, player, block, nextIndex);
     }
 
     public void setBypassLavaWater(boolean bypass) {

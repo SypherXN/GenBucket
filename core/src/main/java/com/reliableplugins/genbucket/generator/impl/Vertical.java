@@ -1,14 +1,12 @@
 package com.reliableplugins.genbucket.generator.impl;
 
 import com.reliableplugins.genbucket.GenBucket;
-import com.reliableplugins.genbucket.api.GenBucketGenerateEvent;
 import com.reliableplugins.genbucket.api.GenBucketPlaceEvent;
 import com.reliableplugins.genbucket.generator.Generator;
 import com.reliableplugins.genbucket.generator.data.GeneratorData;
 import com.reliableplugins.genbucket.hook.VaultHook;
 import com.reliableplugins.genbucket.hook.combat.CombatLogXHook;
 import com.reliableplugins.genbucket.policy.PlacementPolicy;
-import com.reliableplugins.genbucket.policy.Purchase;
 import com.reliableplugins.genbucket.util.BlockUtil;
 import com.reliableplugins.genbucket.util.CompatUtils;
 import com.reliableplugins.genbucket.util.Message;
@@ -59,8 +57,7 @@ public class Vertical extends Generator {
             return false;
         }
 
-        Purchase.Outcome outcome = vault == null ? Purchase.charge(null, getCost()) : vault.charge(player, getCost());
-        if (!outcome.charged()) {
+        if (!chargePlacement(player, vault)) {
             return false;
         }
 
@@ -81,10 +78,7 @@ public class Vertical extends Generator {
     @Override
     public void onTick(GeneratorData data) {
         World world = getPlugin().getServer().getWorld(data.getWorld());
-        if (world == null) {
-            data.setIndex(getMaxBlocks());
-            return;
-        }
+        if (world == null) return;
 
         Player player = data.getPlayer();
         if (player == null) {
@@ -92,41 +86,23 @@ public class Vertical extends Generator {
             return;
         }
 
-        int y = data.getY() - data.getIndex();
-        Block block = world.getBlockAt(data.getX(), y, data.getZ());
-
-        if (y <= CompatUtils.getMinHeight(world) || !validMaterials.contains(block.getType().name())) {
+        int nextIndex = data.getIndex() + 1;
+        int x = data.getX();
+        int z = data.getZ();
+        if (!world.isChunkLoaded(x >> 4, z >> 4)) return;
+        int y = data.getY() - nextIndex;
+        if (y <= CompatUtils.getMinHeight(world)) {
             data.setIndex(getMaxBlocks());
             return;
         }
 
-        // Claims can change mid-generation; re-check every block we touch.
-        if (getPlugin().getHookManager().getBuildChecks().buildFailed(player, block.getLocation())) {
+        Block block = world.getBlockAt(x, y, z);
+        if (!validMaterials.contains(block.getType().name())) {
             data.setIndex(getMaxBlocks());
             return;
         }
 
-        GenBucketGenerateEvent event = new GenBucketGenerateEvent(player, getXMaterial(), data.getIndex(),
-                getGeneratorType());
-        getPlugin().getServer().getPluginManager().callEvent(event);
-        if (event.isCancelled() || !player.isOnline()) {
-            data.setIndex(getMaxBlocks());
-            return;
-        }
-
-        BlockUtil.set(world, block.getX(), block.getY(), block.getZ(), getXMaterial());
-    }
-
-    private void refund(Player player, VaultHook vault) {
-        if (vault == null || getCost() <= 0) return;
-        if (vault.refund(player, getCost())) {
-            player.sendMessage(Message.GEN_REPAID.getMessage());
-        } else {
-            getPlugin().getLogger().severe(String.format(
-                    "Could not refund %d to %s for an abandoned GenBucket - refund manually.",
-                    getCost(), player.getName()));
-            player.sendMessage(Message.GEN_REFUND_FAILED.getMessage());
-        }
+        generateBlock(data, player, block, nextIndex);
     }
 
     public void setPatch(boolean patch) {

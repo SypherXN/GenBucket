@@ -9,4 +9,5 @@ libs
 .flattened-pom.xml
 plans/
 build/
+out/
 opencode-usage.json

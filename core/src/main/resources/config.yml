@@ -2,7 +2,6 @@ settings:
   disable-in-combat: true
   replace-bucket: false
   click-menu: true
-  default-faction-name: 'wilderness'
 
   # If false, GenBuckets cannot be placed in wilderness.
   allow-wilderness-gen: false
@@ -12,8 +11,9 @@ settings:
   # Claim restrictions block placement if a compatible Factions hook is unavailable.
   same-faction-only-gen: true
 
-  # The max amount of GenBucket iterations allowed at once
-  # This will only pause the generation process and not cancel placement.
+  # The max number of GenBuckets ADVANCED per run (one task tick, itself capped
+  # at ~3 ms). Buckets skipped by a check do not count, and leftover work
+  # resumes on the next run: this only pauses generation, it never cancels it.
   max-buckets: 25000
 
   # If someone drops a GenBucket item we remove it
@@ -21,9 +21,6 @@ settings:
 
   # Speed of the GenBucket, 5 = 5 ticks = 0.25 seconds
   tick-speed: 5
-
-  # If a GenBucket is placed at Y:60 or above, the vertical GenBucket will gen downward. If below Y:60 It will gen upwards.
-  vertical-switch: 60
 
   # Allow use of /gb to open the main menu for non-op'd players
   use-replace-command: true
@@ -49,6 +46,8 @@ menu-design:
 messages:
   error-permission: "&cNot enough permissions."
   error-no-money: "&cYou do not have enough money to place a GenBucket!"
+  error-no-economy: "&cNo economy plugin is available - paid GenBuckets are disabled."
+  error-withdraw-failed: "&cYour payment could not be processed - please try again."
   error-whitelist: "&cThis world is currently not whitelisted for the /gen test command!"
   error-not-player: "&cOnly players may execute this command"
   gen-wilderness: "&c You cannot use a GenBucket in Wilderness!"

@@ -36,9 +36,11 @@ public class VaultHook implements PluginHook {
 
     public Purchase.Outcome charge(Player player, double cost) {
         Purchase.Outcome outcome = Purchase.charge(money(player), cost);
-        if (outcome == Purchase.Outcome.INSUFFICIENT_FUNDS) {
-            player.sendMessage(Message.NOT_ENOUGH_MONEY.getMessage());
-        } else if (!outcome.charged()) {
+        if (outcome == Purchase.Outcome.ECONOMY_UNAVAILABLE) {
+            player.sendMessage(Message.ERROR_NO_ECONOMY.getMessage());
+        } else if (outcome == Purchase.Outcome.WITHDRAW_FAILED) {
+            player.sendMessage(Message.ERROR_WITHDRAW_FAILED.getMessage());
+        } else if (outcome == Purchase.Outcome.INSUFFICIENT_FUNDS) {
             player.sendMessage(Message.NOT_ENOUGH_MONEY.getMessage());
         }
         return outcome;

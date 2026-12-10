@@ -5,6 +5,7 @@ import com.reliableplugins.genbucket.generator.Generator;
 import com.reliableplugins.genbucket.manager.GenBucketManager;
 import com.reliableplugins.genbucket.util.CompatUtils;
 import com.reliableplugins.genbucket.util.Util;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
@@ -24,14 +25,25 @@ public class MainMenu extends MenuBuilder {
     public MainMenu(GenBucket plugin) {
         super(plugin.getConfig().getString("menu-design.title"), plugin.getConfig().getInt("menu-design.rows"));
         this.plugin = plugin;
-        this.background = Util.setName(new ItemStack(Util.material(plugin.getConfig().getString("menu-design.background"))), " ");
+        Material backgroundMaterial = Util.material(plugin.getConfig().getString("menu-design.background"));
+        if (backgroundMaterial == null || !backgroundMaterial.isItem()) {
+            backgroundMaterial = Material.BLACK_STAINED_GLASS_PANE;
+        }
+        this.background = Util.setName(new ItemStack(backgroundMaterial), " ");
     }
 
     @Override
     public MainMenu init() {
 
         for (Generator generator : plugin.getGeneratorMap().values()) {
-            itemSlots.put(generator.getSlot(), generator);
+            int slot = generator.getSlot();
+            if (slot < 0 || slot >= getInventory().getSize()) {
+                plugin.getLogger().warning(String.format(
+                        "GenBucket '%s' has menu-slot %d outside the %d-slot menu; not showing it.",
+                        generator.getKey(), slot, getInventory().getSize()));
+                continue;
+            }
+            itemSlots.put(slot, generator);
 
             ItemStack generatorItem = Util.setNameAndLore(
                     new ItemStack(generator.getItemType()),
@@ -43,7 +55,7 @@ public class MainMenu extends MenuBuilder {
                 Util.addGlow(generatorItem);
             }
 
-            getInventory().setItem(generator.getSlot(), generatorItem);
+            getInventory().setItem(slot, generatorItem);
         }
 
         for (int i = 0; i < getInventory().getSize(); i++) {

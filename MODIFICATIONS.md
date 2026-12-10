@@ -163,9 +163,12 @@ close the correctness gaps that configuration alone cannot close.
   hand.
 - A bucket whose persistent tag no longer matches a configured entry is
   treated as retired instead of being re-identified by display name.
-- `max-buckets` counts processed buckets; `max-buckets: 1` advances exactly one.
+- `max-buckets` caps the buckets advanced per run (a bucket skipped by a check
+  does not advance); `max-buckets: 1` advances exactly one. Leftover work
+  resumes next run, bounded by the 3 ms per-run time budget.
 
-Known residual, by design: WorldGuard support requires the legacy
-`canBuild(Player, Location)` method and fails closed (loudly) on a WorldGuard
-build that lacks it, and `/gen test` is an operator command that queues
-generators without charging.
+Known residual, by design: WorldGuard 6 is checked through the legacy
+`canBuild(Player, Location)`, and WorldGuard 7 through its region query
+(`getRegionContainer().createQuery().testBuild(...)`) resolved reflectively;
+if neither resolves the check fails closed and the placement is refused.
+`/gen test` is an operator command that queues generators without charging.

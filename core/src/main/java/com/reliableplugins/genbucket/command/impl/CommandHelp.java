@@ -19,13 +19,15 @@ public class CommandHelp extends AbstractCommand {
 
         AbstractCommand[] commands = baseCommand.getCommands().toArray(new AbstractCommand[0]);
 
-        int page = 0;
-        if (args.length != 0 && args[0].matches("^[0-9]+$")) {
-            page = Math.max(0, Integer.parseInt(args[0]) - 1);
-        }
-
         int perPage = 5;
         int maxPage = (int) Math.ceil(commands.length / (double) perPage);
+        int page = 0;
+        if (args.length != 0) {
+            try {
+                page = Math.max(1, Math.min(maxPage, Integer.parseInt(args[0]))) - 1;
+            } catch (NumberFormatException ignored) {
+            }
+        }
 
         String header = "&7&m----------&7[ &2GenBucket &a%d&7/&a%d &7]&m----------";
         sender.sendMessage(Util.color(String.format(header, page + 1, maxPage)));

@@ -29,9 +29,10 @@ public class BaseCommand implements CommandExecutor {
     @Override
     public boolean onCommand(CommandSender commandSender, Command command, String string, String[] args) {
 
-        if (args.length == 0) {
+        if (args.length == 0 || args[0].equalsIgnoreCase(commandHelp.getLabel())
+                || commandHelp.getAlias().contains(args[0].toLowerCase())) {
             if (commandSender.hasPermission(commandHelp.getPermission())) {
-                commandHelp.execute(commandSender, args);
+                commandHelp.execute(commandSender, args.length == 0 ? args : Arrays.copyOfRange(args, 1, args.length));
                 return true;
             }
             commandSender.sendMessage(Message.ERROR_PERMISSION.getMessage());

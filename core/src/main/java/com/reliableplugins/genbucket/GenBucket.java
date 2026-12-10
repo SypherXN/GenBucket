@@ -17,6 +17,9 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 import java.util.logging.Level;
 
@@ -33,6 +36,8 @@ public class GenBucket extends JavaPlugin implements GenBucketAPI {
     private HookManager hookManager;
     @Getter
     private GenBucketManager genBucketManager;
+    @Getter
+    private GeneratorTask generatorTask;
     @Getter
     private Map<String, Generator> generatorMap = new HashMap<>();
     @Getter
@@ -56,6 +61,7 @@ public class GenBucket extends JavaPlugin implements GenBucketAPI {
         this.baseCommand = new BaseCommand(this);
         this.hookManager = new HookManager(this);
         this.genBucketManager = new GenBucketManager();
+        this.generatorTask = new GeneratorTask(this);
 
         this.generatorMap = GenBucketManager.loadGenBuckets(getConfig(), this);
         GenBucketManager.loadMessages(getConfig());
@@ -63,9 +69,10 @@ public class GenBucket extends JavaPlugin implements GenBucketAPI {
 
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(new InventoryListener(), this);
+        getServer().getPluginManager().registerEvents(genBucketManager, this);
 
         int tickSpeed = Math.max(1, getConfig().getInt("settings.tick-speed", 5));
-        getServer().getScheduler().scheduleSyncRepeatingTask(this, new GeneratorTask(this), tickSpeed, tickSpeed);
+        getServer().getScheduler().scheduleSyncRepeatingTask(this, generatorTask, tickSpeed, tickSpeed);
 
         warnAboutRemovedOptions();
     }
@@ -80,10 +87,44 @@ public class GenBucket extends JavaPlugin implements GenBucketAPI {
                 locations.put(generator.getKey(), data);
             }
         }
-        try (FileWriter writer = new FileWriter(this.getDataFolder() + File.separator + "genbucket-data.json")) {
+        if (genBucketManager != null) genBucketManager.includePendingLocations(locations);
+        File dataFolder = getDataFolder();
+        if (!dataFolder.exists() && !dataFolder.mkdirs()) {
+            getLogger().severe("Failed to save genbucket data: could not create " + dataFolder);
+            return;
+        }
+
+        File target = new File(dataFolder, "genbucket-data.json");
+        File temp = new File(dataFolder, "genbucket-data.json.tmp");
+        try (FileWriter writer = new FileWriter(temp)) {
             gson.toJson(locations, writer);
         } catch (IOException e) {
             getLogger().log(Level.SEVERE, "Failed to save genbucket data!", e);
+            discardTempFile(temp);
+            return;
+        }
+
+        // Write to a temp file first, so a crash mid-write cannot truncate the
+        // previous data.
+        try {
+            try {
+                Files.move(temp.toPath(), target.toPath(),
+                        StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (AtomicMoveNotSupportedException noAtomicMove) {
+                getLogger().warning("Atomic move is not supported for genbucket-data.json; using non-atomic replacement.");
+                Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            getLogger().log(Level.SEVERE, "Failed to save genbucket data!", e);
+            discardTempFile(temp);
+        }
+    }
+
+    /** Best effort: the previous data file is still intact, so a stale .tmp is just litter. */
+    private static void discardTempFile(File temp) {
+        try {
+            Files.deleteIfExists(temp.toPath());
+        } catch (IOException ignored) {
         }
     }
 

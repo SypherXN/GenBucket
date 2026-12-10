@@ -30,13 +30,11 @@ All plugin settings are located in `plugins/GenBucket/config.yml`.
 | `disable-in-combat` | Prevents gen placement during combat.                     |
 | `replace-bucket` | Replaces and consumes bucket in inventory after each use. |
 | `click-menu` | Enables GUI-based bucket selection (`/gb`).               |
-| `default-faction-name` | Name used for unclaimed land (usually “wilderness”).      |
 | `allow-wilderness-gen` | If false, disables gen usage in unclaimed areas.          |
 | `same-faction-only-gen` | If true, gen is limited to the player's own claims.       |
-| `max-buckets` | Max simultaneous iterations before gen pauses.            |
+| `max-buckets` | Maximum bucket advances per generation run.               |
 | `clear-drops` | Automatically deletes dropped GenBucket items.            |
 | `tick-speed` | Tick delay (5 ticks = 0.25s) between generation steps.    |
-| `vertical-switch` | Y-level to determine whether vertical gens go up or down. |
 | `use-replace-command` | Allows non-OPs to use `/gb` menu.                         |
 
 Placement and every generated block are re-checked against SaberFactions:
@@ -117,6 +115,8 @@ Customizable from the config:
 messages:
   error-permission: "&cNot enough permissions."
   error-no-money: "&cYou do not have enough money to place a GenBucket!"
+  error-no-economy: "&cNo economy plugin is available - paid GenBuckets are disabled."
+  error-withdraw-failed: "&cYour payment could not be processed - please try again."
   error-whitelist: "&cThis world is currently not whitelisted for the /gen test command!"
   error-not-player: "&cOnly players may execute this command"
   gen-wilderness: "&c You cannot use a GenBucket in Wilderness!"
@@ -169,7 +169,6 @@ See `MODIFICATIONS.md` for what this fork changes relative to upstream.
 - Multi-world support
 - Tick-speed optimization
 - Pseudo-gen logic (patch)
-- Smart direction switching at Y-level
 
 ---
 

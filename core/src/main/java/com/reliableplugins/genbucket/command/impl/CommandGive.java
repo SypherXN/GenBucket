@@ -25,7 +25,7 @@ public class CommandGive extends AbstractCommand {
         int amount = 1;
         if (args.length > 2) {
             try {
-                amount = Math.max(1, Integer.parseInt(args[2]));
+                amount = Math.min(2304, Math.max(1, Integer.parseInt(args[2])));
             } catch (NumberFormatException ignored) {
             }
         }
@@ -42,6 +42,7 @@ public class CommandGive extends AbstractCommand {
             return;
         }
 
+        int undelivered = 0;
         for (int i = 0; i < amount; i++) {
             ItemStack itemStack = Util.setNameAndLore(new ItemStack(generator.getItemType()),
                     generator.getName(), generator.getLore());
@@ -49,9 +50,16 @@ public class CommandGive extends AbstractCommand {
             if (generator.isGlow()) {
                 Util.addGlow(itemStack);
             }
-            target.getInventory().addItem(itemStack);
+            for (ItemStack leftover : target.getInventory().addItem(itemStack).values()) {
+                undelivered += leftover.getAmount();
+            }
         }
 
-        sender.sendMessage(String.format(ChatColor.GREEN + "Gave %d x %s to %s", amount, generator.getName(), target.getName()));
+        sender.sendMessage(String.format(ChatColor.GREEN + "Gave %d x %s to %s",
+                amount - undelivered, generator.getName(), target.getName()));
+        if (undelivered > 0) {
+            sender.sendMessage(String.format(ChatColor.RED + "%d x %s did not fit in %s's inventory",
+                    undelivered, generator.getName(), target.getName()));
+        }
     }
 }

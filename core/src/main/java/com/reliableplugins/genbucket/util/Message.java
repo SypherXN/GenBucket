@@ -4,6 +4,8 @@ public enum Message {
 
     ERROR_PERMISSION("error-permission", "&cNot enough permissions."),
     NOT_ENOUGH_MONEY("error-no-money", "&cYou do not have enough money to place a GenBucket!"),
+    ERROR_NO_ECONOMY("error-no-economy", "&cNo economy plugin is available - paid GenBuckets are disabled."),
+    ERROR_WITHDRAW_FAILED("error-withdraw-failed", "&cYour payment could not be processed - please try again."),
     WORLD_NOT_WHITELISTED("error-whitelist", "&cThis world is currently not whitelisted for the /gen test command!"),
     ERROR_NOT_PLAYER("error-not-player", "&cOnly players may execute this command"),
     GEN_WILDERNESS("gen-wilderness", "&c You cannot use a GenBucket in Wilderness!"),
